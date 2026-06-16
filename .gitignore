@@ -1,0 +1,11 @@
+# Python-specific caches
+__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+
+# Packaging
+*.egg-info
+
+# Dev tools
+uv.lock

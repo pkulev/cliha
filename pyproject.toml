@@ -1,0 +1,143 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cliha"
+version = "1.0.0"
+description = "CLIck Hybrid Autocompletion"
+authors = [
+    { name = "Pavel Kulyov", email = "kulyov.pavel@gmail.com" }
+]
+license = { text = "MIT" }
+readme = "README.md"
+
+keywords = ["cli", "click", "fast", "autocompletion"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+requires-python = ">=3.10"
+dependencies = [
+  "click>=8.1.7",
+]
+
+[project.urls]
+homepage = "https://github.com/pkulev/cliha"
+documentation = "https://github.com/pages/pkulev/cliha"
+repository = "https://github.com/pkulev/cliha"
+
+[project.scripts]
+cliha = "cliha.__main__:cli"
+
+[project.optional-dependencies]
+dev = [
+  "mypy>=1.10.0",
+  "poethepoet>=0.30.0",
+  "pytest>=8.2.0",
+  "ruff>=0.5.0",
+]
+docs = [
+  "sphinx>=7.4.0",
+  "sphinx-autobuild>=2024.4.16",
+]
+
+[tool.setuptools.packages.find]
+include = ["cliha", "cliha.*"]
+
+[tool.setuptools.package-data]
+cliha = ["py.typed"]
+
+
+[tool.poe.tasks.format]
+help = "Format all the code."
+shell = "ruff check --fix --select I && ruff format"
+
+[tool.poe.tasks.lint]
+help = "Lint all the code."
+cmd = "ruff check"
+
+[tool.poe.tasks.typecheck]
+help = "Typecheck all the code."
+cmd = "mypy cliha tests"
+
+[tool.poe.tasks.test]
+help = "Run unit tests."
+cmd = "pytest --strict-markers -vvv tests/"
+
+[tool.poe.tasks.ci]
+help = "Run full CI sequence."
+sequence = [
+  "format",
+  "lint",
+  "typecheck",
+  "test",
+]
+
+# Documentation -->
+[tool.poe.tasks.docs-cleanup]
+help = "Prepare git worktree for docs building resetting all previous changes."
+shell = """
+  rm -rf _site
+"""
+
+[tool.poe.tasks._docs-build]
+help = "Build the docs."
+cmd = "sphinx-build docs _site/docs -c sphinx -j auto"
+
+[tool.poe.tasks.docs-build]
+help = "Build development documentation."
+sequence = [
+  "docs-cleanup",
+  "_docs-build",
+]
+
+[tool.poe.tasks._docs-publish]
+help = "Upload previously built documentation to gh-pages."
+shell = """
+  echo 'FIXME publishing next time'
+"""
+
+[tool.poe.tasks.docs-publish]
+help = "Rebuild and upload documentation to gh-pages."
+sequence = [
+  "docs-build",
+  "_docs-publish",
+]
+
+[tool.poe.tasks.docs-preview]
+help = "Build the docs and run live preview."
+cmd = "sphinx-autobuild docs _site/docs -c sphinx -j auto --open-browser"
+
+[tool.poe.tasks.docs-linkcheck]
+help = "Check that all links lead to existing places."
+cmd = "sphinx-build docs _site/docs -c sphinx -j auto -b linkcheck"
+# <-- Documentation
+
+# Lint & format
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "YTT", "ANN", "S", "B"]
+
+[tool.ruff.lint.isort]
+lines-after-imports = 2
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["S101"]
+
+[tool.mypy]
+allow_redefinition = true
+implicit_reexport = true
+strict = true
+python_version = "3.10"
