@@ -40,6 +40,7 @@ cliha = "cliha.__main__:cli"
 
 [project.optional-dependencies]
 dev = [
+  "flask>=3.0.0",
   "mypy>=1.10.0",
   "poethepoet>=0.30.0",
   "pytest>=8.2.0",
@@ -60,6 +61,10 @@ cliha = ["py.typed"]
 [tool.poe.tasks.format]
 help = "Format all the code."
 shell = "ruff check --fix --select I && ruff format"
+
+[tool.poe.tasks.format-check]
+help = "Check that formatting is already correct."
+shell = "ruff check --select I && ruff format --check"
 
 [tool.poe.tasks.lint]
 help = "Lint all the code."
@@ -134,10 +139,20 @@ select = ["E", "F", "W", "I", "N", "UP", "YTT", "ANN", "S", "B"]
 lines-after-imports = 2
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = ["S101"]
+"tests/*.py" = ["S101", "S603", "S607"]
+
+[tool.pytest.ini_options]
+strict_markers = true
+markers = [
+  "realworld: integration tests against real Click CLIs and bash/zsh/fish",
+]
 
 [tool.mypy]
 allow_redefinition = true
 implicit_reexport = true
 strict = true
 python_version = "3.10"
+
+[[tool.mypy.overrides]]
+module = ["flask", "flask.*"]
+ignore_missing_imports = true
