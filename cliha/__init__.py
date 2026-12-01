@@ -12,29 +12,26 @@ from cliha.api import (
 )
 from cliha.config import DynamicCompletionConfig, HybridConfig
 from cliha.emit import emit_completion_script
-from cliha.extract import extract_hybrid_metadata
-from cliha.metadata import CommandSpec, HybridMetadata, ParameterSpec
-from cliha.resolve import resolve_static_completions
-from cliha.static_index import StaticIndex, build_static_index
+from cliha.extract import extract_model
+from cliha.model import CommandNode, CompletionModel, ModelError, Param, ValueSource
 
 
 __all__ = [
-    "CommandSpec",
+    "CommandNode",
+    "CompletionModel",
     "DynamicCompletionConfig",
     "HybridConfig",
-    "HybridMetadata",
-    "ParameterSpec",
-    "StaticIndex",
-    "build_static_index",
+    "ModelError",
+    "Param",
+    "ValueSource",
     "dynamic_commands",
     "dynamic_completion",
     "emit_completion_script",
-    "extract_hybrid_metadata",
+    "extract_model",
     "get_hybrid_shells",
     "get_parameter_shell_complete",
     "hybrid_completion",
     "is_dynamic_completion",
     "is_dynamic_parameter",
     "resolve_hybrid_config",
-    "resolve_static_completions",
 ]

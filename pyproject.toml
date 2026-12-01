@@ -143,9 +143,6 @@ lines-after-imports = 2
 
 [tool.pytest.ini_options]
 strict_markers = true
-markers = [
-  "realworld: integration tests against real Click CLIs and bash/zsh/fish",
-]
 
 [tool.mypy]
 allow_redefinition = true

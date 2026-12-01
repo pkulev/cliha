@@ -1,162 +1,236 @@
-"""Extract static and dynamic completion metadata from Click commands."""
+"""Build a completion model from a Click command tree.
+
+The rules are in ``spec/model.md`` (M1-M5).
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import itertools
+from collections import Counter
+from collections.abc import Iterator
+from typing import cast
 
 import click
-from click.types import Choice, Path
 
-from cliha._markers import get_hybrid_config
-from cliha.api import get_dynamic_config, get_parameter_shell_complete, resolve_hybrid_config
-from cliha.config import DynamicCompletionConfig
-from cliha.metadata import CommandSpec, HybridMetadata, ParameterKind, ParameterSpec
+from cliha._markers import get_hybrid_config, has_dynamic_commands
+from cliha.model import Arity, CommandNode, CompletionModel, Param, ValueSource, completion_var
 
 
-if TYPE_CHECKING:
-    from collections.abc import Iterable
+_DEFER = ValueSource(kind="defer")
+_NONE = ValueSource(kind="none")
 
 
-_RUNTIME_TYPE_NAMES = frozenset({"path", "filename", "file", "directory"})
-
-
-def extract_hybrid_metadata(
+def extract_model(
     command: click.Command,
     *,
     prog_name: str | None = None,
-) -> HybridMetadata:
-    """Build a hybrid completion snapshot from a Click command tree."""
+) -> CompletionModel:
+    """Describe *command* and everything below it as a completion model.
 
-    resolved_prog_name = prog_name or command.name or "cli"
-    root_ctx = click.Context(command, info_name=resolved_prog_name)
-    commands = list(_iter_command_specs(command, root_ctx, path=()))
-    root = commands[0]
-    return HybridMetadata(
-        prog_name=resolved_prog_name,
-        hybrid_config=resolve_hybrid_config(command, ctx=root_ctx),
+    The program name is, in order: *prog_name*, the name set with
+    ``hybrid_completion``, the command's own name, or ``"cli"``.
+    """
+
+    config = get_hybrid_config(command)
+    configured_name = config.prog_name if config is not None else None
+    resolved = prog_name or configured_name or command.name or "cli"
+    root = _build_node(command, resolved, None, itertools.count(1))
+    return CompletionModel(
+        prog_name=resolved,
+        complete_var=completion_var(resolved),
+        fallback_command=config.fallback_command if config is not None else None,
         root=root,
-        commands=tuple(commands),
     )
 
 
-def _iter_command_specs(
+def _build_node(
     command: click.Command,
+    name: str,
+    parent: click.Context | None,
+    ids: Iterator[int],
+) -> CommandNode:
+    node_id = next(ids)
+    group = _is_group(command)
+    help_text = ""
+    params: tuple[Param, ...] = ()
+    children: list[CommandNode] = []
+    opaque: str | None
+
+    try:
+        help_text = command.get_short_help_str()
+        ctx = _make_context(command, name, parent)
+        click_params = command.get_params(ctx)
+        opaque = _opaque_reason(command, ctx, click_params, group=group)
+        if opaque is None:
+            shared = _shared_names(click_params)
+            params = tuple(_build_param(param, ctx, shared) for param in click_params)
+            if group:
+                children = _build_children(cast(click.Group, command), ctx, ids)
+    except Exception as error:
+        # M1: a node that cannot be inspected is left to the application.
+        opaque = f"cannot be inspected ({type(error).__name__}: {error})"
+        params = ()
+        children = []
+
+    return CommandNode(
+        id=node_id,
+        name=name,
+        help=help_text,
+        hidden=bool(command.hidden),
+        group=group,
+        dynamic_commands=group and has_dynamic_commands(command),
+        opaque=opaque,
+        params=params,
+        commands=tuple(children),
+    )
+
+
+def _build_children(
+    group: click.Group,
     ctx: click.Context,
-    *,
-    path: tuple[str, ...],
-) -> Iterable[CommandSpec]:
-    current = _extract_command_spec(command, ctx, path=path)
-    yield current
-
-    if not isinstance(command, click.Group):
-        return
-
-    for subcommand_name in command.list_commands(ctx):
-        subcommand = command.get_command(ctx, subcommand_name)
+    ids: Iterator[int],
+) -> list[CommandNode]:
+    children: list[CommandNode] = []
+    for name in dict.fromkeys(group.list_commands(ctx)):
+        subcommand = group.get_command(ctx, name)
         if subcommand is None:
             continue
-
-        sub_path = (*path, subcommand_name)
-        sub_ctx = click.Context(
-            subcommand,
-            info_name=subcommand_name,
-            parent=ctx,
-        )
-        yield from _iter_command_specs(subcommand, sub_ctx, path=sub_path)
+        children.append(_build_node(subcommand, name, ctx, ids))
+    return children
 
 
-def _extract_command_spec(
+def _make_context(
+    command: click.Command,
+    name: str,
+    parent: click.Context | None,
+) -> click.Context:
+    """Create the context Click would create for *command*, without parsing."""
+
+    settings = dict(command.context_settings)
+    settings.setdefault("resilient_parsing", True)
+    return command.context_class(command, info_name=name, parent=parent, **settings)
+
+
+def _is_group(command: click.Command) -> bool:
+    # Duck-typed so that Click 8.1's ``MultiCommand`` counts as well.
+    return callable(getattr(command, "list_commands", None)) and callable(
+        getattr(command, "get_command", None)
+    )
+
+
+def _is_stock(obj: object, method: str, module: str) -> bool:
+    """Return whether ``type(obj).method`` is Click's own implementation."""
+
+    func = getattr(type(obj), method, None)
+    return getattr(func, "__module__", None) == module
+
+
+def _opaque_reason(
     command: click.Command,
     ctx: click.Context,
+    params: list[click.Parameter],
     *,
-    path: tuple[str, ...],
-) -> CommandSpec:
-    command_name = path[-1] if path else (command.name or ctx.info_name or "cli")
-    subcommands: tuple[str, ...] = ()
-    if isinstance(command, click.Group):
-        subcommands = tuple(command.list_commands(ctx))
+    group: bool,
+) -> str | None:
+    """Return why the walk cannot mirror Click for this command (M1), if so."""
 
-    parameters = tuple(
-        _extract_parameter_spec(param)
-        for param in command.get_params(ctx)
-        if not _is_help_parameter(param)
-    )
+    if not _is_stock(command, "shell_complete", "click.core"):
+        return "command overrides shell_complete"
+    if group and getattr(command, "chain", False):
+        return "chained group"
+    if ctx.token_normalize_func is not None:
+        return "context sets token_normalize_func"
+    if ctx.ignore_unknown_options:
+        return "context sets ignore_unknown_options"
+    # Click's default: commands take options anywhere, groups only before
+    # the subcommand name.
+    if ctx.allow_interspersed_args != (not group):
+        return "context changes allow_interspersed_args"
 
-    return CommandSpec(
-        name=command_name,
-        path=path,
-        help=command.help,
-        hidden=command.hidden,
-        subcommands=subcommands,
-        parameters=parameters,
-        hybrid_config=get_hybrid_config(command),
-    )
+    names = Counter(param.name for param in params)
+    for param in params:
+        if isinstance(param, click.Argument):
+            if group:
+                return "group declares arguments"
+            if names[param.name] > 1:
+                return f"parameter name {param.name!r} is shared with an argument"
+        for opt in (*param.opts, *param.secondary_opts):
+            if isinstance(param, click.Option) and not opt.startswith("-"):
+                return f"option name {opt!r} does not start with '-'"
+    return None
 
 
-def _extract_parameter_spec(param: click.Parameter) -> ParameterSpec:
-    kind: ParameterKind = "option" if isinstance(param, click.Option) else "argument"
-    custom = get_parameter_shell_complete(param)
-    static_choices = None if custom is not None else _extract_static_choices(param)
-    dynamic = _extract_dynamic_config(param)
-    runtime_completion = _requires_runtime_completion(param, dynamic)
+def _shared_names(params: list[click.Parameter]) -> frozenset[str | None]:
+    names = Counter(param.name for param in params)
+    return frozenset(name for name, count in names.items() if count > 1)
 
-    help_text = getattr(param, "help", None)
-    hidden = getattr(param, "hidden", False)
-    takes_value = _parameter_takes_value(param)
 
-    return ParameterSpec(
-        name=param.name,
-        kind=kind,
+def _build_param(
+    param: click.Parameter,
+    ctx: click.Context,
+    shared: frozenset[str | None],
+) -> Param:
+    name = param.name or ""
+
+    if not isinstance(param, click.Option):
+        return Param(
+            name=name,
+            kind="argument",
+            nargs=param.nargs,
+            value=_value_source(param, ctx),
+        )
+
+    takes_value = not (param.is_flag or param.count)
+    arity: Arity
+    if param.name in shared or getattr(param, "_flag_needs_value", False):
+        # M2: feature switches and options whose value may be omitted.
+        arity = "irregular"
+    elif takes_value:
+        arity = "value"
+    else:
+        arity = "flag"
+
+    return Param(
+        name=name,
+        kind="option",
         opts=tuple(param.opts),
         secondary_opts=tuple(param.secondary_opts),
-        help=help_text,
-        hidden=hidden,
-        takes_value=takes_value,
-        static_choices=static_choices,
-        dynamic=dynamic,
-        runtime_completion=runtime_completion,
+        help=param.help or None,
+        hidden=bool(param.hidden),
+        multiple=bool(param.multiple),
+        arity=arity,
+        nargs=param.nargs if takes_value else 0,
+        value=_value_source(param, ctx) if takes_value else _NONE,
     )
 
 
-def _extract_static_choices(param: click.Parameter) -> tuple[str, ...] | None:
-    if not isinstance(param.type, Choice):
-        return None
-    return tuple(str(choice) for choice in param.type.choices)
+def _value_source(param: click.Parameter, ctx: click.Context) -> ValueSource:
+    """Classify how Click completes the values of *param* (M3)."""
 
+    if getattr(param, "_custom_shell_complete", None) is not None:
+        return _DEFER
+    if not _is_stock(param, "shell_complete", "click.core"):
+        return _DEFER
+    if not _is_stock(param.type, "shell_complete", "click.types"):
+        return _DEFER
 
-def _extract_dynamic_config(param: click.Parameter) -> DynamicCompletionConfig | None:
-    custom = get_parameter_shell_complete(param)
-    if custom is None:
-        return None
+    try:
+        items = param.type.shell_complete(ctx, param, "")
+    except Exception:
+        return _DEFER
 
-    dynamic = get_dynamic_config(custom)
-    if dynamic is not None:
-        return dynamic
+    if not items:
+        return _NONE
 
-    return DynamicCompletionConfig(name=param.name)
-
-
-def _requires_runtime_completion(
-    param: click.Parameter,
-    dynamic: DynamicCompletionConfig | None,
-) -> bool:
-    if dynamic is not None:
-        return True
-
-    if get_parameter_shell_complete(param) is not None:
-        return True
-
-    if isinstance(param.type, Path):
-        return True
-
-    return param.type.name in _RUNTIME_TYPE_NAMES
-
-
-def _is_help_parameter(param: click.Parameter) -> bool:
-    return isinstance(param, click.Option) and param.name == "help"
-
-
-def _parameter_takes_value(param: click.Parameter) -> bool:
-    if isinstance(param, click.Option) and (param.is_flag or param.count):
-        return False
-    return param.nargs != 0
+    kinds = {item.type for item in items}
+    if kinds == {"plain"} and all(item.help is None for item in items):
+        choices = tuple(str(item.value) for item in items)
+        case_sensitive = bool(getattr(param.type, "case_sensitive", True))
+        if not case_sensitive and not all(choice.isascii() for choice in choices):
+            return _DEFER
+        return ValueSource(kind="choices", choices=choices, case_sensitive=case_sensitive)
+    if len(items) == 1 and kinds == {"file"}:
+        return ValueSource(kind="files")
+    if len(items) == 1 and kinds == {"dir"}:
+        return ValueSource(kind="dirs")
+    return _DEFER
