@@ -105,6 +105,9 @@ sequence = [
 help = "Prepare git worktree for docs building resetting all previous changes."
 shell = """
   rm -rf _site
+  git worktree remove -f _site 2>/dev/null || true
+  git worktree add _site gh-pages &&
+  git -C _site reset --hard origin/gh-pages
 """
 
 [tool.poe.tasks._docs-build]
@@ -121,7 +124,9 @@ sequence = [
 [tool.poe.tasks._docs-publish]
 help = "Upload previously built documentation to gh-pages."
 shell = """
-  echo 'FIXME publishing next time'
+  git -C _site add --all &&
+  git -C _site commit -s &&
+  git -C _site push origin HEAD
 """
 
 [tool.poe.tasks.docs-publish]

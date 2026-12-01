@@ -186,6 +186,9 @@ poe ci  # (this is a combination of format, lint, lint-shell, typecheck and test
 poe docs-preview
 ```
 
+The documentation is published from the `gh-pages` branch. `poe docs-publish` checks the branch
+out into `_site`, rebuilds the documentation there, commits and pushes it to `origin`.
+
 The shell tests need `bash` 4.4+, `zsh`, `fish` and `shellcheck`. Locally a test is skipped when
 its tool is missing; with `CI` set it fails instead. A shell outside `PATH` can be given with
 `CLIHA_TEST_BASH`, `CLIHA_TEST_ZSH` or `CLIHA_TEST_FISH`.

@@ -8,5 +8,13 @@ templates_path = ["_templates"]
 exclude_patterns = []
 
 html_theme = "alabaster"
+html_theme_options = {
+    # The default is 940px, which leaves about 80 characters per line. This
+    # must be a plain length: the theme also uses it as the breakpoint below
+    # which it switches to the single-column layout.
+    "page_width": "1200px",
+    # Sphinx caps the text column at 800px; let it take the rest of the page.
+    "body_max_width": "none",
+}
 html_static_path = ["_static"]
 html_logo = "_static/cliha-logo.svg"
