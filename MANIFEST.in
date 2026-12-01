@@ -1,0 +1,5 @@
+# The sdist carries the specification and the complete test suite: the
+# conformance tests read spec/ and need their fixtures and shell drivers.
+graft spec
+graft tests
+global-exclude __pycache__ *.py[cod]

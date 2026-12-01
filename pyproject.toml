@@ -1,22 +1,22 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "cliha"
-version = "1.0.0"
+version = "1.0.0rc1"
 description = "CLIck Hybrid Autocompletion"
 authors = [
     { name = "Pavel Kulyov", email = "kulyov.pavel@gmail.com" }
 ]
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 
 keywords = ["cli", "click", "fast", "autocompletion"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -33,7 +33,7 @@ dependencies = [
 
 [project.urls]
 homepage = "https://github.com/pkulev/cliha"
-documentation = "https://github.com/pages/pkulev/cliha"
+documentation = "https://pkulev.github.io/cliha/"
 repository = "https://github.com/pkulev/cliha"
 
 [project.scripts]
