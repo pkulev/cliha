@@ -2,6 +2,10 @@
   <img src="https://raw.githubusercontent.com/pkulev/cliha/main/sphinx/_static/cliha-logo.svg" alt="cliha" width="293">
 </p>
 
+<p align="center">
+  <a href="https://pypi.org/project/cliha/"><img src="https://img.shields.io/pypi/v/cliha" alt="PyPI version"></a>
+</p>
+
 ## cliha - CLIck Hybrid Autocompletion
 
 `cliha` is a Python library and CLI utility for building hybrid shell completion for Click
