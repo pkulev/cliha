@@ -34,14 +34,137 @@ repository mantainers!
 That's it, it just dumps everything known by default as a data into the completion scripts and
 fires up the application only for specifically marked dynamic data.
 
+## What does it promise?
+
+One thing, and the whole project is built around it:
+
+> For every command line, the generated script either gives **exactly the answer Click would
+> give**, or it **asks your application** through Click's own completion protocol.
+> It never gives a different answer.
+
+So a `cliha` script is a drop-in replacement for the one Click generates. Whatever it knows for
+sure, it answers itself. Whatever it cannot know, it hands over to the application, the same way
+Click's script does on every TAB.
+
+Answered by the script, without starting Python:
+- subcommand names, at any depth, with their help;
+- option names, with their help;
+- values of `click.Choice` options and arguments (case-insensitive ones too);
+- file and directory names for `click.Path` and `click.File`, with the shell's own completion;
+- "nothing to complete here", for plain values like `--name <TAB>`.
+
+Handed over to the application:
+- parameters with a `shell_complete` callback or a custom type;
+- groups marked with `cliha.dynamic_commands` (plugins, lazy loading, aliases);
+- commands the script cannot follow safely: chained groups, custom `shell_complete` on a command,
+  `token_normalize_func`, `ignore_unknown_options`, and a few more;
+- command lines with quotes or backslashes in them.
+
+For scale: completing `flask run --de<TAB>` costs about 90 ms through Click on my laptop, nearly
+all of it starting Python and importing Flask. The static script answers the same question in
+well under a millisecond.
+
 ## How do I?
 
-There are two ways to integrate:
-- Decorator `cliha.hybrid_completion`.
-- A handy CLI tool `cliha` and its `generate` subcommand.
+Generate a script and load it the way you load any completion script:
 
-While both ways are supported from day one, the preffered is to slap the decorator onto your
-main CLI handler, on a subcommand of your choice (e.g. `mytool completion`).
+```bash
+cliha generate --factory mypkg.cli:cli --prog-name mytool --shell bash --output mytool.bash
+source mytool.bash
+```
+
+`--factory` is `module:attribute`, where the attribute is a Click command or group, or a function
+without arguments that returns one. `--shell` is `bash`, `zsh` or `fish`.
+
+Where to put the script:
+- **bash** (4.4 or newer): `source` it from `~/.bashrc`. On an older bash, such as `/bin/bash` on
+  macOS, the script does nothing.
+- **zsh**: `source` it after `compinit`, or save it as `_mytool` in a directory of your `fpath`.
+- **fish**: save it as `~/.config/fish/completions/mytool.fish`.
+
+`cliha install` writes the script to `cliha`'s own data directory and prints the path
+(`cliha path` only prints it); sourcing that file is up to you.
+
+**Regenerate the script when the command tree changes, and when Click is upgraded.** The script
+is a snapshot. This is the price of not starting the application: ship the script with your
+package, or generate it at install time.
+
+### Telling cliha what is dynamic
+
+Most of it is found automatically. A `shell_complete` callback or a custom parameter type is
+always asked at run time, nothing to do there.
+
+One thing cannot be seen from outside: a group whose list of commands is not fixed. Mark it,
+otherwise the script will trust the list it was generated with:
+
+```python
+import click
+import cliha
+
+
+@cliha.dynamic_commands
+@click.group(cls=PluginGroup)
+def cli() -> None: ...
+```
+
+It works on a group you do not own as well: `cliha.dynamic_commands(flask.cli.cli)`.
+
+The program name and the executable to ask can be set on the root command, so that
+`cliha generate` does not need `--prog-name`:
+
+```python
+@cliha.hybrid_completion(prog_name="mytool", fallback_command="mytool")
+@click.group()
+def cli() -> None: ...
+```
+
+### From Python
+
+```python
+import cliha
+
+model = cliha.extract_model(cli, prog_name="mytool")
+script = cliha.emit_completion_script(model, "zsh")
+
+cliha.resolve(model, ["deploy", "--env"], "pr")
+# Candidates(items=(Candidate(value='prod', help=None),))
+cliha.explain(model, ["deploy", "--env"], "pr").rules
+# ('R7', 'R4', 'R13', 'R20'), the rules of the spec that decided the answer
+```
+
+`cliha dump --factory mypkg.cli:cli` prints the model as JSON. It is everything the script knows
+about your application, so it is the first thing to look at when a completion surprises you.
+
+## How it is built
+
+`cliha` is developed from a specification:
+
+- [`spec/behaviour.md`](spec/behaviour.md) defines the answer for any command line as a list of
+  numbered rules. [`spec/model.md`](spec/model.md) defines the data a script is generated from.
+- `cliha/resolve.py` is the specification in Python.
+- `cliha/shell/runtime.{bash,zsh,fish}` are the same rules written by hand once per shell.
+  A generated script is that fixed runtime plus tables of data. No shell code is generated from
+  your command names, and every function and variable carries a per-program prefix, so scripts
+  of different programs do not collide.
+
+The tests in `tests/conformance` hold the pieces together:
+
+1. the Python resolver is compared with Click itself on thousands of generated command lines:
+   it must give the same answer or defer;
+2. each shell runtime is compared with the Python resolver on the same command lines;
+3. the scripts are loaded into real shells: no output on load, nothing defined outside the
+   prefix, the application is started only when the answer is "ask the application", and
+   pressing TAB in a real terminal does what Click's own script does.
+
+CI runs this against the oldest supported Click (8.1.7) and the latest one.
+
+## Known limits
+
+- Everything Click's completion cannot do, `cliha` cannot do either, on purpose. For example in
+  bash `--opt=val<TAB>` completes nothing, with Click's script and with this one.
+- A group is treated as static unless it is marked. An unmarked plugin group will not offer
+  commands that appeared after the script was generated.
+- bash 4.4+, zsh and fish. No PowerShell.
 
 ## Development
 
@@ -55,6 +178,10 @@ uv sync --all-extras
 Run checks using poe (install to your system or call via `uv poe <task>`):
 
 ```bash
-poe ci  # (this is a combination of format, lint, typecheck and test)
+poe ci  # (this is a combination of format, lint, lint-shell, typecheck and test)
 poe docs-preview
 ```
+
+The shell tests need `bash` 4.4+, `zsh`, `fish` and `shellcheck`. Locally a test is skipped when
+its tool is missing; with `CI` set it fails instead. A shell outside `PATH` can be given with
+`CLIHA_TEST_BASH`, `CLIHA_TEST_ZSH` or `CLIHA_TEST_FISH`.
