@@ -1,7 +1,11 @@
+from importlib.metadata import version as installed_version
+
+
 project = "cliha"
 copyright = "2026, Pavel Kulyov"
 author = "Pavel Kulyov"
-release = "0.1.0"
+# The version of the installed package, which pyproject.toml defines.
+release = version = installed_version("cliha")
 
 extensions = []
 templates_path = ["_templates"]
