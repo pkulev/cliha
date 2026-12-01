@@ -5,21 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
-ShellName = str
-
-
 @dataclass(frozen=True, slots=True)
 class HybridConfig:
     """Configuration for hybrid completion on a Click command or group."""
 
-    enabled_shells: tuple[ShellName, ...] = ("bash", "zsh", "fish")
-    static_mode: bool = True
-    dynamic_mode: bool = True
+    #: Executable name the completion script is registered for.
     prog_name: str | None = None
-    cache_version: str | None = None
+    #: Executable called when the script defers to the application.
     fallback_command: str | None = None
-    completion_timeout_s: float | None = 2.0
-    max_suggestions: int | None = 200
 
 
 @dataclass(frozen=True, slots=True)

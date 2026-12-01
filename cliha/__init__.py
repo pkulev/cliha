@@ -3,7 +3,6 @@
 from cliha.api import (
     dynamic_commands,
     dynamic_completion,
-    get_hybrid_shells,
     get_parameter_shell_complete,
     hybrid_completion,
     is_dynamic_completion,
@@ -49,7 +48,6 @@ __all__ = [
     "emit_completion_script",
     "explain",
     "extract_model",
-    "get_hybrid_shells",
     "get_parameter_shell_complete",
     "hybrid_completion",
     "is_dynamic_completion",

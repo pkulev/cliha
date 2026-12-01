@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from cliha._markers import (
     get_dynamic_config,
@@ -12,7 +12,7 @@ from cliha._markers import (
     set_dynamic_config,
     set_hybrid_config,
 )
-from cliha.config import DynamicCompletionConfig, HybridConfig, ShellName
+from cliha.config import DynamicCompletionConfig, HybridConfig
 
 
 if TYPE_CHECKING:
@@ -31,36 +31,26 @@ def hybrid_completion(
     config: HybridConfig | None = None,
     /,
     *,
-    shells: Iterable[ShellName] | None = None,
-    static_mode: bool | None = None,
-    dynamic_mode: bool | None = None,
     prog_name: str | None = None,
-    cache_version: str | None = None,
     fallback_command: str | None = None,
-    completion_timeout_s: float | None = None,
-    max_suggestions: int | None = None,
 ) -> Callable[[Decorated], Decorated]:
-    """Decorate a Click command or group for hybrid completion.
+    """Configure hybrid completion for a Click command or group.
 
     Apply above ``@click.command`` / ``@click.group`` so the decorator receives
     the final ``click.Command`` instance::
 
-        @hybrid_completion(shells=("bash", "zsh"))
+        @hybrid_completion(prog_name="mycli")
         @click.group()
         def cli() -> None:
             ...
     """
 
-    resolved = _resolve_hybrid_config(
-        config,
-        shells=shells,
-        static_mode=static_mode,
-        dynamic_mode=dynamic_mode,
-        prog_name=prog_name,
-        cache_version=cache_version,
-        fallback_command=fallback_command,
-        completion_timeout_s=completion_timeout_s,
-        max_suggestions=max_suggestions,
+    base = config or HybridConfig()
+    resolved = HybridConfig(
+        prog_name=prog_name if prog_name is not None else base.prog_name,
+        fallback_command=(
+            fallback_command if fallback_command is not None else base.fallback_command
+        ),
     )
 
     def decorator(command: Decorated) -> Decorated:
@@ -111,7 +101,11 @@ def dynamic_completion(
             ...
     """
 
-    resolved = _resolve_dynamic_config(config, name=name, help=help)
+    base = config or DynamicCompletionConfig()
+    resolved = DynamicCompletionConfig(
+        name=name if name is not None else base.name,
+        help=help if help is not None else base.help,
+    )
 
     def wrapped(
         ctx: click.Context,
@@ -122,14 +116,6 @@ def dynamic_completion(
 
     set_dynamic_config(wrapped, resolved)
     return wrapped
-
-
-@overload
-def resolve_hybrid_config(command: click.Command, *, ctx: None = ...) -> HybridConfig: ...
-
-
-@overload
-def resolve_hybrid_config(command: click.Command, *, ctx: click.Context) -> HybridConfig: ...
 
 
 def resolve_hybrid_config(
@@ -143,23 +129,14 @@ def resolve_hybrid_config(
     inherit configuration from ancestor groups.
     """
 
-    if ctx is not None:
-        current_ctx: click.Context | None = ctx
-        while current_ctx is not None:
-            config = get_hybrid_config(current_ctx.command)
-            if config is not None:
-                return config
-            current_ctx = current_ctx.parent
-        return HybridConfig()
+    current: click.Context | None = ctx
+    while current is not None:
+        config = get_hybrid_config(current.command)
+        if config is not None:
+            return config
+        current = current.parent
 
-    config = get_hybrid_config(command)
-    return config if config is not None else HybridConfig()
-
-
-def get_hybrid_shells(config: HybridConfig) -> Iterable[ShellName]:
-    """Return configured shells for integration code paths."""
-
-    return config.enabled_shells
+    return get_hybrid_config(command) or HybridConfig()
 
 
 def is_dynamic_completion(target: object) -> bool:
@@ -184,69 +161,3 @@ def is_dynamic_parameter(param: click.Parameter) -> bool:
 
     custom = get_parameter_shell_complete(param)
     return custom is not None and is_dynamic_completion(custom)
-
-
-def _resolve_hybrid_config(
-    config: HybridConfig | None,
-    *,
-    shells: Iterable[ShellName] | None,
-    static_mode: bool | None,
-    dynamic_mode: bool | None,
-    prog_name: str | None,
-    cache_version: str | None,
-    fallback_command: str | None,
-    completion_timeout_s: float | None,
-    max_suggestions: int | None,
-) -> HybridConfig:
-    base = config or HybridConfig()
-    overrides: dict[str, object] = {}
-
-    if shells is not None:
-        overrides["enabled_shells"] = tuple(shells)
-    if static_mode is not None:
-        overrides["static_mode"] = static_mode
-    if dynamic_mode is not None:
-        overrides["dynamic_mode"] = dynamic_mode
-    if prog_name is not None:
-        overrides["prog_name"] = prog_name
-    if cache_version is not None:
-        overrides["cache_version"] = cache_version
-    if fallback_command is not None:
-        overrides["fallback_command"] = fallback_command
-    if completion_timeout_s is not None:
-        overrides["completion_timeout_s"] = completion_timeout_s
-    if max_suggestions is not None:
-        overrides["max_suggestions"] = max_suggestions
-
-    if not overrides:
-        return base
-
-    return HybridConfig(
-        enabled_shells=cast(
-            tuple[ShellName, ...],
-            overrides.get("enabled_shells", base.enabled_shells),
-        ),
-        static_mode=cast(bool, overrides.get("static_mode", base.static_mode)),
-        dynamic_mode=cast(bool, overrides.get("dynamic_mode", base.dynamic_mode)),
-        prog_name=cast(str | None, overrides.get("prog_name", base.prog_name)),
-        cache_version=cast(str | None, overrides.get("cache_version", base.cache_version)),
-        fallback_command=cast(str | None, overrides.get("fallback_command", base.fallback_command)),
-        completion_timeout_s=cast(
-            float | None,
-            overrides.get("completion_timeout_s", base.completion_timeout_s),
-        ),
-        max_suggestions=cast(int | None, overrides.get("max_suggestions", base.max_suggestions)),
-    )
-
-
-def _resolve_dynamic_config(
-    config: DynamicCompletionConfig | None,
-    *,
-    name: str | None,
-    help: str | None,
-) -> DynamicCompletionConfig:
-    base = config or DynamicCompletionConfig()
-    return DynamicCompletionConfig(
-        name=name if name is not None else base.name,
-        help=help if help is not None else base.help,
-    )
