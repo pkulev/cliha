@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 293 140" width="293" height="140" role="img" aria-labelledby="title">
+  <title id="title">cliha</title>
+
+  <!--
+    The logo carries its own terminal-dark plate, so it looks the same on any
+    page: GitHub in both themes, PyPI and the docs.
+  -->
+  <rect x="1" y="1" width="291" height="138" rx="20" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+
+  <g transform="translate(28 22)">
+    <g fill="none" stroke="#e6edf3" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Typed: cli -->
+      <path d="M47.73 49.27A18 18 0 1 0 47.73 74.73"/>
+      <path d="M70 16V80"/>
+      <path d="M92 44V80"/>
+
+      <!-- Suggested: ha -->
+      <g opacity="0.38">
+        <path d="M132 16V80M132 59A15 15 0 0 1 162 59V80"/>
+        <circle cx="202" cy="62" r="18"/>
+        <path d="M220 44V80"/>
+      </g>
+    </g>
+    <circle cx="92" cy="26" r="6" fill="#e6edf3"/>
+
+    <!-- The cursor: thin and taller than the letters, so it is not read as one of them -->
+    <rect x="109" y="3" width="6" height="90" fill="#3fb950"/>
+  </g>
+</svg>
