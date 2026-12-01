@@ -22,3 +22,4 @@ html_theme_options = {
 }
 html_static_path = ["_static"]
 html_logo = "_static/cliha-logo.svg"
+html_favicon = "_static/cliha-icon.svg"
