@@ -215,7 +215,9 @@ _NEW_NAMES = {
         "$2_resolve" I --level
         "$2_resolve" '' --nope
         "$2_complete" prog
-        comm -13 <(sort <<<"$before") <(names | sort)
+        while IFS= read -r name; do
+            [[ $'\\n'"$before"$'\\n' == *$'\\n'"$name"$'\\n'* ]] || printf '%s\\n' "$name"
+        done < <(names)
     """,
     "zsh": """
         compdef() { : }; compadd() { : }; _describe() { : }; _path_files() { : }; compset() { : }

@@ -273,14 +273,17 @@ def test_m4_only_groups_can_be_dynamic() -> None:
 
 
 def test_m5_help_option_follows_the_context() -> None:
-    def help_names(*path: str) -> tuple[str, ...]:
-        return _param(_node("helpnames", *path), "help").opts
+    # The help option is found by its names: Click 8.5 calls the parameter
+    # "_click_default_help", older versions call it "help".
+    def help_names(*path: str) -> list[str]:
+        params = _node("helpnames", *path).params
+        return sorted(opt for param in params if "--help" in param.opts for opt in param.opts)
 
-    assert sorted(help_names()) == ["--help", "-h"]
-    assert sorted(help_names("inherits")) == ["--help", "-h"]
+    assert help_names() == ["--help", "-h"]
+    assert help_names("inherits") == ["--help", "-h"]
     # -h is taken by an option of the command itself.
-    assert help_names("takes-h") == ("--help",)
-    assert all(param.name != "help" for param in _node("helpnames", "nohelp").params)
+    assert help_names("takes-h") == ["--help"]
+    assert help_names("nohelp") == []
 
 
 def test_m5_hidden_options_are_kept_and_marked() -> None:
