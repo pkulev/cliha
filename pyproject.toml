@@ -70,6 +70,17 @@ shell = "ruff check --select I && ruff format --check"
 help = "Lint all the code."
 cmd = "ruff check"
 
+[tool.poe.tasks.lint-shell]
+help = "Lint the shell runtimes and the shell drivers of the tests."
+shell = """
+  set -e
+  shellcheck cliha/shell/runtime.bash tests/conformance/drivers/*.bash
+  for file in cliha/shell/runtime.zsh tests/conformance/drivers/*.zsh; do zsh -n "$file"; done
+  for file in cliha/shell/runtime.fish tests/conformance/drivers/*.fish; do
+    fish --no-execute "$file"
+  done
+"""
+
 [tool.poe.tasks.typecheck]
 help = "Typecheck all the code."
 cmd = "mypy cliha tests"
@@ -83,6 +94,7 @@ help = "Run full CI sequence."
 sequence = [
   "format",
   "lint",
+  "lint-shell",
   "typecheck",
   "test",
 ]

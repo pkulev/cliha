@@ -6,11 +6,19 @@ on:
 
 jobs:
   checks:
+    name: Python ${{ matrix.python-version }}, Click ${{ matrix.click }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        click: ["latest"]
+        include:
+          # The oldest Click that cliha supports.
+          - python-version: "3.10"
+            click: "8.1.7"
+          - python-version: "3.12"
+            click: "8.1.7"
 
     steps:
       - name: Checkout
@@ -21,23 +29,36 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install shells used by completion tests
+      # With CI set, a missing shell or linter fails the tests instead of
+      # skipping them. The Turkish locale is for the case-folding tests.
+      - name: Install shells, shellcheck and locales used by the tests
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh fish
+          sudo apt-get install -y zsh fish shellcheck locales
+          sudo locale-gen en_US.UTF-8 tr_TR.UTF-8
 
       - name: Install project and dev dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
+      - name: Pin Click
+        if: matrix.click != 'latest'
+        run: python -m pip install "click==${{ matrix.click }}"
+
       - name: Format check
+        if: matrix.click == 'latest'
         run: poe format-check
 
       - name: Lint
+        if: matrix.click == 'latest'
         run: poe lint
 
+      - name: Lint shell code
+        run: poe lint-shell
+
       - name: Typecheck
+        if: matrix.click == 'latest'
         run: poe typecheck
 
       - name: Test
