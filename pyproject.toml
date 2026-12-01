@@ -55,7 +55,7 @@ docs = [
 include = ["cliha", "cliha.*"]
 
 [tool.setuptools.package-data]
-cliha = ["py.typed"]
+cliha = ["py.typed", "shell/runtime.*"]
 
 
 [tool.poe.tasks.format]
