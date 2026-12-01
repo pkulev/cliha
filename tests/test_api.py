@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import click
+import pytest
 
 from cliha import (
     DynamicCompletionConfig,
     HybridConfig,
+    dynamic_commands,
     dynamic_completion,
     get_parameter_shell_complete,
     hybrid_completion,
@@ -12,7 +14,7 @@ from cliha import (
     is_dynamic_parameter,
     resolve_hybrid_config,
 )
-from cliha._markers import get_dynamic_config, get_hybrid_config
+from cliha._markers import get_dynamic_config, get_hybrid_config, has_dynamic_commands
 
 
 def test_hybrid_completion_decorator_sets_marker() -> None:
@@ -79,6 +81,32 @@ def test_resolve_hybrid_config_defaults_when_unmarked() -> None:
     assert resolved.enabled_shells == ("bash", "zsh", "fish")
     assert resolved.static_mode is True
     assert resolved.dynamic_mode is True
+
+
+def test_dynamic_commands_marks_a_group() -> None:
+    @dynamic_commands
+    @click.group()
+    def cli() -> None:
+        pass
+
+    @cli.group()
+    def plain() -> None:
+        pass
+
+    assert has_dynamic_commands(cli)
+    assert not has_dynamic_commands(plain)
+
+
+def test_dynamic_commands_marks_a_group_defined_elsewhere() -> None:
+    their_cli = click.Group("theirs")
+
+    assert dynamic_commands(their_cli) is their_cli
+    assert has_dynamic_commands(their_cli)
+
+
+def test_dynamic_commands_rejects_a_plain_command() -> None:
+    with pytest.raises(TypeError, match="expects a Click group"):
+        dynamic_commands(click.Command("leaf"))
 
 
 def test_dynamic_completion_marks_callback_and_delegates() -> None:

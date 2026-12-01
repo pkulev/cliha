@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 HYBRID_CONFIG_ATTR = "__cliha_hybrid_config__"
 DYNAMIC_CONFIG_ATTR = "__cliha_dynamic_config__"
+DYNAMIC_COMMANDS_ATTR = "__cliha_dynamic_commands__"
 
 
 def set_hybrid_config(command: click.Command, config: HybridConfig) -> None:
@@ -40,3 +41,11 @@ def get_dynamic_config(target: object) -> DynamicCompletionConfig | None:
         msg = f"Invalid dynamic config marker on {target!r}"
         raise TypeError(msg)
     return marker
+
+
+def mark_dynamic_commands(group: click.Command) -> None:
+    cast(Any, group).__cliha_dynamic_commands__ = True
+
+
+def has_dynamic_commands(group: click.Command) -> bool:
+    return getattr(group, DYNAMIC_COMMANDS_ATTR, False) is True

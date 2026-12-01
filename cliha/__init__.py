@@ -1,6 +1,7 @@
 """Public package interface for cliha."""
 
 from cliha.api import (
+    dynamic_commands,
     dynamic_completion,
     get_hybrid_shells,
     get_parameter_shell_complete,
@@ -25,6 +26,7 @@ __all__ = [
     "ParameterSpec",
     "StaticIndex",
     "build_static_index",
+    "dynamic_commands",
     "dynamic_completion",
     "emit_completion_script",
     "extract_hybrid_metadata",

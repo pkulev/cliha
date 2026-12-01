@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
 from cliha._markers import (
     get_dynamic_config,
     get_hybrid_config,
+    mark_dynamic_commands,
     set_dynamic_config,
     set_hybrid_config,
 )
@@ -67,6 +68,29 @@ def hybrid_completion(
         return command
 
     return decorator
+
+
+def dynamic_commands(group: Decorated) -> Decorated:
+    """Mark a Click group whose set of commands is not fixed.
+
+    Use it on groups that load commands at run time (plugins, lazy loading
+    from disk) or accept names they do not list (aliases, prefixes). The
+    completion script then asks the application for that group's command
+    names instead of trusting the list it was generated with::
+
+        @dynamic_commands
+        @click.group(cls=PluginGroup)
+        def cli() -> None:
+            ...
+
+    It also works on a group defined elsewhere: ``dynamic_commands(their_cli)``.
+    """
+
+    if not callable(getattr(group, "list_commands", None)):
+        msg = f"dynamic_commands expects a Click group, got {type(group).__name__}"
+        raise TypeError(msg)
+    mark_dynamic_commands(cast(Any, group))
+    return group
 
 
 def dynamic_completion(
