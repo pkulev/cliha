@@ -190,10 +190,17 @@ def _build_param(
     else:
         arity = "flag"
 
+    # Every option keeps the order Click declares it in, except the help
+    # option: Click builds its names from a set, so that order changes between
+    # processes and would make two runs emit different scripts.
+    opts = param.opts
+    if set(opts) <= set(ctx.help_option_names):
+        opts = [name for name in ctx.help_option_names if name in opts]
+
     return Param(
         name=name,
         kind="option",
-        opts=tuple(param.opts),
+        opts=tuple(opts),
         secondary_opts=tuple(param.secondary_opts),
         help=param.help or None,
         hidden=bool(param.hidden),
