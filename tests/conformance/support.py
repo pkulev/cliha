@@ -38,6 +38,18 @@ class Fixture:
     model: CompletionModel
     cases: tuple[Case, ...]
 
+    @functools.cached_property
+    def help_names(self) -> frozenset[str]:
+        """Names of the help options, anywhere in the tree."""
+
+        return frozenset(
+            name
+            for node in self.model.nodes()
+            for option in node.options
+            if option.name == "help"
+            for name in option.opts
+        )
+
 
 def in_ci() -> bool:
     return bool(os.environ.get("CI"))
@@ -89,6 +101,29 @@ def click_answer(fixture: Fixture, words: Sequence[str], incomplete: str) -> Ans
     if not items:
         return Nothing()
     return Candidates(tuple(Candidate(item.value, item.help or None) for item in items))
+
+
+def same_answer(fixture: Fixture, ours: Answer, theirs: Answer) -> bool:
+    """Compare an answer with Click's, the order of help option names aside.
+
+    Click builds the names of its help option from a set, so their order
+    changes from one process to the next (R19).
+    """
+
+    if ours == theirs:
+        return True
+    return _help_names_sorted(fixture, ours) == _help_names_sorted(fixture, theirs)
+
+
+def _help_names_sorted(fixture: Fixture, answer: Answer) -> Answer:
+    if not isinstance(answer, Candidates):
+        return answer
+    items = list(answer.items)
+    slots = [index for index, item in enumerate(items) if item.value in fixture.help_names]
+    names = sorted((items[index] for index in slots), key=lambda item: item.value)
+    for index, item in zip(slots, names, strict=True):
+        items[index] = item
+    return Candidates(tuple(items))
 
 
 def spec_rule_ids() -> tuple[str, ...]:

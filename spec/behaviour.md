@@ -225,6 +225,12 @@ then its secondary names, with the option's help. Left out are:
 - hidden options;
 - options that are seen and not `multiple`.
 
+Click keeps the names of its automatic help option in a set, so their order
+in Click's answer changes from one process to the next. The script lists them
+in the order of the context's `help_option_names` (see M5 in
+[model.md](model.md)). This is the only place where the order of an answer is
+not compared with Click's.
+
 ## Value completion
 
 ### R20 — Choices

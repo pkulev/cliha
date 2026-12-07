@@ -150,7 +150,9 @@ Its known subcommands are still in the model.
 ### M5 — Listing data
 
 - `params` come from `Command.get_params`, so the help option is included when
-  Click adds one.
+  Click adds one. Its names are stored in the order of the context's
+  `help_option_names`: Click keeps them in a set, and the same application
+  must always give the same script.
 - Subcommands come from `list_commands` and `get_command`, under the name they
   are listed with.
 - A node's `help` is `Command.get_short_help_str()`.

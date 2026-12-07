@@ -14,6 +14,7 @@ from tests.conformance.support import (
     FIXTURE_NAMES,
     click_answer,
     load_fixture,
+    same_answer,
     spec_rule_ids,
 )
 
@@ -37,7 +38,7 @@ def test_resolver_agrees_with_click_or_defers(name: str) -> None:
         if isinstance(ours, Defer):
             continue
         theirs = click_answer(fixture, case.words, case.incomplete)
-        if ours != theirs:
+        if not same_answer(fixture, ours, theirs):
             mismatches.append(
                 f"{case} [{' '.join(case.rules)}]\n  cliha: {ours}\n  click: {theirs}"
             )
@@ -211,6 +212,7 @@ EXAMPLES: list[tuple[str, tuple[str, ...], str, tuple[str, ...] | Answer]] = [
     ("dynamic", ("static-group", "plugins"), "", Defer()),
     # M5: help option names.
     ("helpnames", ("inherits",), "--", ("--plain", "--help")),
+    ("helpnames", ("inherits",), "-", ("--plain", "-h", "--help")),
     ("helpnames", ("inherits",), "-h", ("-h",)),
     ("helpnames", ("takes-h",), "-", ("-h", "--host", "--help")),
     ("helpnames", ("takes-h", "-h"), "", ("h1", "h2")),
@@ -230,7 +232,7 @@ def test_examples(
 
     assert _values(answer) == expected
     if not isinstance(answer, Defer):
-        assert answer == click_answer(fixture, words, incomplete)
+        assert same_answer(fixture, answer, click_answer(fixture, words, incomplete))
 
 
 def test_help_text_matches_click() -> None:
