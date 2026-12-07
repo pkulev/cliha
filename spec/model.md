@@ -123,6 +123,13 @@ An opaque node keeps no parameters and no subcommands in the model.
 
 ### M3 — Value sources
 
+- A parameter whose type has a method marked with `cliha.precomputed_values`:
+  `choices`, the strings that method returns, in that order.
+  `case_sensitive` comes from the marker and defaults to true. A source that
+  is not case sensitive and has a non-ASCII choice becomes `defer`. A
+  `shell_complete` callback set on the parameter itself still wins and gives
+  `defer`. A method that returns something other than strings raises
+  `ModelError` instead of making the node opaque.
 - A parameter with a `shell_complete` callback, or whose class overrides
   `shell_complete`: `defer`.
 - A parameter whose type overrides `shell_complete` outside Click: `defer`.

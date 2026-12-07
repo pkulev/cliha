@@ -12,8 +12,16 @@ from typing import cast
 
 import click
 
-from cliha._markers import get_hybrid_config, has_dynamic_commands
-from cliha.model import Arity, CommandNode, CompletionModel, Param, ValueSource, completion_var
+from cliha._markers import get_hybrid_config, has_dynamic_commands, precomputed_values_of
+from cliha.model import (
+    Arity,
+    CommandNode,
+    CompletionModel,
+    ModelError,
+    Param,
+    ValueSource,
+    completion_var,
+)
 
 
 _DEFER = ValueSource(kind="defer")
@@ -66,6 +74,10 @@ def _build_node(
             params = tuple(_build_param(param, ctx, shared) for param in click_params)
             if group:
                 children = _build_children(cast(click.Group, command), ctx, ids)
+    except ModelError:
+        # A marked type that returns something other than strings is a mistake
+        # in the application, not a node the script should give up on.
+        raise
     except Exception as error:
         # M1: a node that cannot be inspected is left to the application.
         opaque = f"cannot be inspected ({type(error).__name__}: {error})"
@@ -214,8 +226,18 @@ def _build_param(
 def _value_source(param: click.Parameter, ctx: click.Context) -> ValueSource:
     """Classify how Click completes the values of *param* (M3)."""
 
+    # A callback on the parameter itself is the author's last word.
     if getattr(param, "_custom_shell_complete", None) is not None:
         return _DEFER
+
+    # M3: a type can name its values up front and keep shell_complete for Click.
+    precomputed = precomputed_values_of(param.type)
+    if precomputed is not None:
+        choices, case_sensitive = precomputed
+        if not case_sensitive and not all(choice.isascii() for choice in choices):
+            return _DEFER
+        return ValueSource(kind="choices", choices=choices, case_sensitive=case_sensitive)
+
     if not _is_stock(param, "shell_complete", "click.core"):
         return _DEFER
     if not _is_stock(param.type, "shell_complete", "click.types"):

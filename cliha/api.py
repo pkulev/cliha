@@ -9,6 +9,7 @@ from cliha._markers import (
     get_dynamic_config,
     get_hybrid_config,
     mark_dynamic_commands,
+    mark_precomputed_values,
     set_dynamic_config,
     set_hybrid_config,
 )
@@ -58,6 +59,38 @@ def hybrid_completion(
         return command
 
     return decorator
+
+
+def precomputed_values(
+    method: Decorated | None = None,
+    *,
+    case_sensitive: bool = True,
+) -> Decorated | Callable[[Decorated], Decorated]:
+    """Mark a method of a Click parameter type as its static choice list.
+
+    Extraction calls the method on the type and records the strings it returns
+    as choices, so the script completes them without asking the application.
+    The type keeps its ``shell_complete`` for Click's own completion. The list
+    is a snapshot taken while the model is built, in the order the method
+    returns it; the script keeps the values that start with what was typed::
+
+        class TopicType(click.ParamType):
+            @precomputed_values
+            def completion_values(self) -> list[str]:
+                return list(TOPICS)
+
+    A subclass inherits the method. Overriding the method without the marker
+    drops the static list. A ``shell_complete`` callback set on the parameter
+    itself still asks the application.
+    """
+
+    def mark(fn: Decorated) -> Decorated:
+        mark_precomputed_values(fn, case_sensitive=case_sensitive)
+        return fn
+
+    if method is not None:
+        return mark(method)
+    return mark
 
 
 def dynamic_commands(group: Decorated) -> Decorated:

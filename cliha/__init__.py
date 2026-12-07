@@ -7,6 +7,7 @@ from cliha.api import (
     hybrid_completion,
     is_dynamic_completion,
     is_dynamic_parameter,
+    precomputed_values,
     resolve_hybrid_config,
 )
 from cliha.config import DynamicCompletionConfig, HybridConfig
@@ -52,6 +53,7 @@ __all__ = [
     "hybrid_completion",
     "is_dynamic_completion",
     "is_dynamic_parameter",
+    "precomputed_values",
     "resolve",
     "resolve_hybrid_config",
 ]

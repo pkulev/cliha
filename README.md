@@ -99,8 +99,24 @@ package, or generate it at install time.
 
 ### Telling cliha what is dynamic
 
-Most of it is found automatically. A `shell_complete` callback or a custom parameter type is
-always asked at run time, nothing to do there.
+Most of it is found automatically. A `shell_complete` callback is asked at run time. A custom
+parameter type is too, unless it declares the values it completes:
+
+```python
+import click
+import cliha
+
+
+class TopicType(click.ParamType):
+    @cliha.precomputed_values
+    def completion_values(self) -> list[str]:
+        return list(TOPICS)
+```
+
+The method returns the whole list, in completion order. The script keeps the values that start
+with what was typed, and the type's own `shell_complete` stays in place for Click. The list is a
+snapshot, like the rest of the script. A subclass inherits the method; overriding it without the
+decorator drops the static list.
 
 One thing cannot be seen from outside: a group whose list of commands is not fixed. Mark it,
 otherwise the script will trust the list it was generated with:

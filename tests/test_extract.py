@@ -9,7 +9,17 @@ import click
 import pytest
 from click.shell_completion import CompletionItem
 
-from cliha import CommandNode, Param, ValueSource, dynamic_commands, extract_model
+from cliha import (
+    Candidates,
+    CommandNode,
+    ModelError,
+    Param,
+    ValueSource,
+    dynamic_commands,
+    extract_model,
+    precomputed_values,
+    resolve,
+)
 from tests.conformance.support import load_fixture
 
 
@@ -270,6 +280,100 @@ def test_m4_only_groups_can_be_dynamic() -> None:
 
 
 # M5 ------------------------------------------------------------------------
+
+
+def test_m3_precomputed_values_are_static_choices() -> None:
+    class Topic(click.ParamType):  # type: ignore[type-arg,unused-ignore]
+        def __init__(self, topics: list[str]) -> None:
+            self.topics = topics
+
+        @precomputed_values
+        def completion_values(self) -> list[str]:
+            return self.topics
+
+        def shell_complete(
+            self,
+            ctx: click.Context,
+            param: click.Parameter,
+            incomplete: str,
+        ) -> list[CompletionItem]:
+            return [CompletionItem(topic) for topic in self.topics if topic.startswith(incomplete)]
+
+    @click.command()
+    @click.argument("topic", type=Topic(["components", "components/api", "stand"]))
+    def cli(topic: str) -> None:
+        del topic
+
+    model = extract_model(cli, prog_name="c2")
+
+    assert _param(model.root, "topic").value == ValueSource(
+        kind="choices",
+        choices=("components", "components/api", "stand"),
+    )
+    answer = resolve(model, (), "comp")
+    assert isinstance(answer, Candidates)
+    assert [item.value for item in answer.items] == ["components", "components/api"]
+
+
+def test_m3_precomputed_values_are_inherited_until_overridden() -> None:
+    class Parent(click.ParamType):  # type: ignore[type-arg,unused-ignore]
+        @precomputed_values
+        def completion_values(self) -> list[str]:
+            return ["bash", "zsh"]
+
+        def shell_complete(
+            self,
+            ctx: click.Context,
+            param: click.Parameter,
+            incomplete: str,
+        ) -> list[CompletionItem]:
+            del ctx, param, incomplete
+            return [CompletionItem("bash")]
+
+    class Child(Parent):
+        def completion_values(self) -> list[str]:
+            return ["fish"]
+
+    @click.command()
+    @click.option("--shell", type=Parent())
+    @click.option("--other", type=Child())
+    def cli(shell: str, other: str) -> None:
+        del shell, other
+
+    model = extract_model(cli)
+
+    assert _param(model.root, "shell").value.kind == "choices"
+    assert _param(model.root, "shell").value.choices == ("bash", "zsh")
+    assert _param(model.root, "other").value.kind == "defer"
+
+
+def test_m3_parameter_callback_wins_over_precomputed_values() -> None:
+    class Topic(click.ParamType):  # type: ignore[type-arg,unused-ignore]
+        @precomputed_values
+        def completion_values(self) -> list[str]:
+            return ["components"]
+
+    @click.command()
+    @click.argument("topic", type=Topic(), shell_complete=lambda *_args: [])
+    def cli(topic: str) -> None:
+        del topic
+
+    assert _param(extract_model(cli).root, "topic").value.kind == "defer"
+
+
+def test_m3_precomputed_values_must_be_strings() -> None:
+    class Topic(click.ParamType):  # type: ignore[type-arg,unused-ignore]
+        @precomputed_values
+        def completion_values(self) -> list[int]:
+            return [1]
+
+    @click.command()
+    @click.argument("topic", type=Topic())
+    def cli(topic: str) -> None:
+        del topic
+
+    with pytest.raises(ModelError, match="must return strings"):
+        extract_model(cli)
 
 
 def test_m5_help_option_follows_the_context() -> None:
