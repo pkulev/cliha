@@ -202,12 +202,33 @@ uv sync --all-extras
 Run checks using poe (install to your system or call via `uv poe <task>`):
 
 ```bash
-poe ci  # (this is a combination of format, lint, lint-shell, typecheck and test)
+poe ci  # (this is a combination of format-check, lint, lint-shell, typecheck and test)
 poe docs-preview
 ```
 
 The documentation is published from the `gh-pages` branch. `poe docs-publish` checks the branch
 out into `_site`, rebuilds the documentation there, commits and pushes it to `origin`.
+
+### Releasing
+
+Releases are made from the maintainer's machine:
+
+1. Set the version in `pyproject.toml`, date its section in `CHANGELOG.md`, commit and push.
+2. Make sure that CI is green for that commit and that PyPI does not have the version yet.
+3. Export the PyPI token as `UV_PUBLISH_TOKEN` and run `poe release`.
+
+`poe release` is a sequence of smaller tasks, and each can be run on its own:
+
+| Task             | What it does                                                                |
+|------------------|-----------------------------------------------------------------------------|
+| `release-check`  | `ci`, `release-notes`, `release-build`, `release-verify`; publishes nothing |
+| `release-upload` | uploads `dist/` to PyPI; the only step that cannot be undone                |
+| `release-tag`    | tags the commit with the version and pushes the tag                         |
+| `release-github` | creates the GitHub release with the files of `dist/` and the notes          |
+| `docs-publish`   | rebuilds and publishes the documentation                                    |
+
+If a step after the upload fails, fix the cause and run the remaining tasks by hand. Do not run
+`release-build` in between: it would replace the files that were uploaded.
 
 The shell tests need `bash` 4.4+, `zsh`, `fish` and `shellcheck`. Locally a test is skipped when
 its tool is missing; with `CI` set it fails instead. A shell outside `PATH` can be given with

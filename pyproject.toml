@@ -35,6 +35,7 @@ dependencies = [
 homepage = "https://github.com/pkulev/cliha"
 documentation = "https://pkulev.github.io/cliha/"
 repository = "https://github.com/pkulev/cliha"
+changelog = "https://github.com/pkulev/cliha/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cliha = "cliha.__main__:cli"
@@ -84,7 +85,7 @@ shell = """
 
 [tool.poe.tasks.typecheck]
 help = "Typecheck all the code."
-cmd = "mypy cliha tests"
+cmd = "mypy cliha tests tools"
 
 [tool.poe.tasks.test]
 help = "Run unit tests."
@@ -93,7 +94,7 @@ cmd = "pytest --strict-markers -vvv tests/"
 [tool.poe.tasks.ci]
 help = "Run full CI sequence."
 sequence = [
-  "format",
+  "format-check",
   "lint",
   "lint-shell",
   "typecheck",
@@ -144,6 +145,93 @@ cmd = "sphinx-autobuild docs _site/docs -c sphinx -j auto --open-browser"
 help = "Check that all links lead to existing places."
 cmd = "sphinx-build docs _site/docs -c sphinx -j auto -b linkcheck"
 # <-- Documentation
+
+# Release -->
+[tool.poe.tasks._version]
+help = "Print the version of the project."
+cmd = "uv version --short"
+
+[tool.poe.tasks.release-notes]
+help = "Print the notes of the release: the section of CHANGELOG.md about the current version."
+cmd = "python tools/release_notes.py ${VERSION}"
+uses = { VERSION = "_version" }
+
+[tool.poe.tasks.release-build]
+help = "Build the sdist and the wheel into dist/."
+shell = """
+  rm -rf dist &&
+  uv build --no-sources &&
+  uvx twine check --strict dist/*
+"""
+
+[tool.poe.tasks.release-verify]
+help = "Test the built sdist and the built wheel, each in a fresh environment."
+shell = """
+  set -e
+  dist="$PWD/dist"
+  scratch="$(mktemp -d)"
+
+  # The sdist passes its own test suite.
+  tar -xzf "$dist/cliha-$VERSION.tar.gz" -C "$scratch"
+  cd "$scratch/cliha-$VERSION"
+  uv run --isolated --no-project --with "cliha[dev] @ $PWD" python -m pytest -q tests/
+
+  # The wheel has everything it needs to generate scripts.
+  cd "$scratch"
+  for shell in bash zsh fish; do
+    uv run --isolated --no-project --with "$dist/cliha-$VERSION-py3-none-any.whl" \
+      cliha generate --factory cliha.__main__:cli --shell "$shell" > /dev/null
+  done
+
+  rm -rf "$scratch"
+"""
+uses = { VERSION = "_version" }
+
+[tool.poe.tasks.release-check]
+help = "Everything a release does before publishing; publishes nothing."
+sequence = [
+  "ci",
+  "release-notes",
+  "release-build",
+  "release-verify",
+]
+
+[tool.poe.tasks.release-upload]
+help = "Upload dist/ to PyPI, with the token from UV_PUBLISH_TOKEN. Cannot be undone."
+cmd = "uv publish"
+
+[tool.poe.tasks.release-tag]
+help = "Tag the current commit with the version and push the tag."
+shell = """
+  git tag --annotate "$VERSION" --message "Release: $VERSION" &&
+  git push origin "$VERSION"
+"""
+uses = { VERSION = "_version" }
+
+[tool.poe.tasks.release-github]
+help = "Create the GitHub release of the pushed tag, with the files of dist/ and the release notes."
+shell = """
+  set -e
+  notes="$(mktemp)"
+  python tools/release_notes.py "$VERSION" > "$notes"
+  # A letter in the version (rc1, b2, .dev3) marks a pre-release.
+  case "$VERSION" in *[a-z]*) prerelease=true ;; *) prerelease=false ;; esac
+  gh release create "$VERSION" dist/cliha-"$VERSION"* --verify-tag \
+    --title "$VERSION" --notes-file "$notes" --prerelease="$prerelease"
+  rm -f "$notes"
+"""
+uses = { VERSION = "_version" }
+
+[tool.poe.tasks.release]
+help = "Check, build and publish a release from this machine."
+sequence = [
+  "release-check",
+  "release-upload",
+  "release-tag",
+  "release-github",
+  "docs-publish",
+]
+# <-- Release
 
 # Lint & format
 [tool.ruff]
