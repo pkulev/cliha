@@ -54,9 +54,27 @@ upgraded: the script is a snapshot.
 Marking what is dynamic
 -----------------------
 
-A ``shell_complete`` callback or a custom parameter type is detected and always
-asked at run time. ``dynamic_completion`` is an optional wrapper that makes the
-intent explicit:
+A ``shell_complete`` callback is asked at run time. A custom parameter type is
+too, unless it declares the values it completes:
+
+.. code-block:: python
+
+  import click
+  import cliha
+
+  class TopicType(click.ParamType):
+      @cliha.precomputed_values
+      def completion_values(self) -> list[str]:
+          return list(TOPICS)
+
+The method returns the whole list, in completion order. The script keeps the
+values that start with what was typed, and the type's own ``shell_complete``
+stays in place for Click. The list is a snapshot, like the rest of the script.
+A subclass inherits the method; overriding it without the decorator drops the
+static list.
+
+``dynamic_completion`` is an optional wrapper that makes a dynamic callback
+explicit:
 
 .. code-block:: python
 

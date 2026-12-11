@@ -81,9 +81,24 @@ upgraded: the script is a snapshot.</p>
 </section>
 <section id="marking-what-is-dynamic">
 <h2>Marking what is dynamic<a class="headerlink" href="#marking-what-is-dynamic" title="Link to this heading">¶</a></h2>
-<p>A <code class="docutils literal notranslate"><span class="pre">shell_complete</span></code> callback or a custom parameter type is detected and always
-asked at run time. <code class="docutils literal notranslate"><span class="pre">dynamic_completion</span></code> is an optional wrapper that makes the
-intent explicit:</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">shell_complete</span></code> callback is asked at run time. A custom parameter type is
+too, unless it declares the values it completes:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">cliha</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TopicType</span><span class="p">(</span><span class="n">click</span><span class="o">.</span><span class="n">ParamType</span><span class="p">):</span>
+    <span class="nd">@cliha</span><span class="o">.</span><span class="n">precomputed_values</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">completion_values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">TOPICS</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The method returns the whole list, in completion order. The script keeps the
+values that start with what was typed, and the type’s own <code class="docutils literal notranslate"><span class="pre">shell_complete</span></code>
+stays in place for Click. The list is a snapshot, like the rest of the script.
+A subclass inherits the method; overriding it without the decorator drops the
+static list.</p>
+<p><code class="docutils literal notranslate"><span class="pre">dynamic_completion</span></code> is an optional wrapper that makes a dynamic callback
+explicit:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">cliha</span><span class="w"> </span><span class="kn">import</span> <span class="n">dynamic_completion</span>
 
