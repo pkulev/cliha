@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cliha"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "CLIck Hybrid Autocompletion"
 authors = [
     { name = "Pavel Kulyov", email = "kulyov.pavel@gmail.com" }
