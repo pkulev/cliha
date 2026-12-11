@@ -19,7 +19,9 @@ html_theme_options = {
     "page_width": "1200px",
     # Sphinx caps the text column at 800px; let it take the rest of the page.
     "body_max_width": "none",
+    # The logo in the sidebar, with the name and the version under it.
+    "logo": "cliha-logo.svg",
+    "logo_name": f"{project} {release}",
 }
 html_static_path = ["_static"]
-html_logo = "_static/cliha-logo.svg"
 html_favicon = "_static/cliha-icon.svg"
