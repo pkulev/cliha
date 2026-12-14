@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import importlib.metadata
-import shutil
-import sysconfig
 from dataclasses import dataclass
 
 
@@ -66,22 +64,6 @@ def resolve_prog_name(
     if command_name:
         return command_name
     return "cli"
-
-
-def resolve_console_script_path(script_name: str) -> str | None:
-    """Return the filesystem path of an installed console script, if any.
-
-    The scripts directory of the running environment is searched first, so a
-    script installed in a virtual environment is found whether or not the
-    environment is activated; ``PATH`` comes second.
-    """
-
-    scripts_dir = sysconfig.get_path("scripts")
-    if scripts_dir:
-        found = shutil.which(script_name, path=scripts_dir)
-        if found is not None:
-            return found
-    return shutil.which(script_name)
 
 
 def _normalize_factory(factory: str) -> str:

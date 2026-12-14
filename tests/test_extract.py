@@ -188,7 +188,6 @@ def test_m3_custom_completion_defers() -> None:
 
     assert _param(node, "user").value == ValueSource(kind="defer")
     assert _param(node, "token").value == ValueSource(kind="defer")
-    assert _param(node, "dyn").value == ValueSource(kind="defer")
 
 
 def test_m3_non_ascii_case_insensitive_choices_defer() -> None:

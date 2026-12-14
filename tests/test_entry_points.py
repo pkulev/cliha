@@ -9,7 +9,6 @@ from cliha.entry_points import (
     ConsoleScript,
     find_console_scripts_for_factory,
     iter_console_scripts,
-    resolve_console_script_path,
     resolve_prog_name,
 )
 
@@ -69,14 +68,6 @@ def test_resolve_prog_name_disambiguates_multiple_entry_points() -> None:
     )
     with patch("cliha.entry_points.find_console_scripts_for_factory", return_value=scripts):
         assert resolve_prog_name("pkg.cli:main", "tool-b") == "tool-b"
-
-
-def test_resolve_console_script_path_finds_installed_cliha() -> None:
-    scripts = find_console_scripts_for_factory("cliha.__main__:cli")
-    assert scripts
-    path = resolve_console_script_path(scripts[0].name)
-    assert path is not None
-    assert path.endswith("cliha")
 
 
 def test_find_console_scripts_for_unknown_factory() -> None:

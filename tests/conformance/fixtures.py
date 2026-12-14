@@ -13,7 +13,7 @@ from collections.abc import Callable
 import click
 from click.shell_completion import CompletionItem
 
-from cliha import dynamic_commands, dynamic_completion
+from cliha import dynamic_commands
 
 
 class Color(enum.Enum):
@@ -158,7 +158,6 @@ def values() -> click.Command:
     @click.option("--lower", "transform", flag_value="lower", help="Feature switch.")
     @click.option("--user", shell_complete=_complete_users, help="Callback completion.")
     @click.option("--token", type=TokenType(), help="Type completion.")
-    @click.option("--dyn", shell_complete=dynamic_completion(_complete_users))
     @click.option("--multi", multiple=True, type=click.Choice(["x", "y"]), help="Repeatable.")
     @click.option("--hidden-val", hidden=True, type=click.Choice(["hv1", "hv2"]))
     @click.option("-s", "--short", type=click.Choice(["s1", "s2"]), help="Short and long.")

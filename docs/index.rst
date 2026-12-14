@@ -73,22 +73,6 @@ stays in place for Click. The list is a snapshot, like the rest of the script.
 A subclass inherits the method; overriding it without the decorator drops the
 static list.
 
-``dynamic_completion`` is an optional wrapper that makes a dynamic callback
-explicit:
-
-.. code-block:: python
-
-  import click
-  from cliha import dynamic_completion
-
-  def list_users(ctx: click.Context, param: click.Parameter, incomplete: str) -> list[str]:
-      ...
-
-  @cli.command()
-  @click.option("--user", shell_complete=dynamic_completion(list_users))
-  def run(user: str) -> None:
-      ...
-
 A group whose list of commands is not fixed (plugins, lazy loading, aliases)
 cannot be detected. Mark it, otherwise the script trusts the list it was
 generated with:
