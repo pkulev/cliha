@@ -109,13 +109,6 @@ def dump_cmd(factory: str, prog_name: str | None) -> None:
     click.echo(_load_model(factory, prog_name).to_json())
 
 
-@cli.command("doctor", help="Validate local environment basics.")
-def doctor_cmd() -> None:
-    """Run basic environment checks."""
-
-    click.echo("cliha doctor: ok")
-
-
 @cli.command("path", help="Print where a completion script would be installed.")
 @click.option(
     "--factory",
