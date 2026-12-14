@@ -9,11 +9,11 @@ from click.testing import CliRunner
 
 from cliha import CompletionModel, extract_model
 from cliha.__main__ import cli
-from cliha._sample_app import cli as sample_cli
 from cliha.emit import emit_completion_script
+from tests.sample_app import cli as sample_cli
 
 
-SAMPLE = "cliha._sample_app:cli"
+SAMPLE = "tests.sample_app:cli"
 
 
 def test_version_command() -> None:

@@ -1,4 +1,4 @@
-"""Internal sample Click app used by cliha CLI tests."""
+"""Sample Click app for the tests of the cliha command line."""
 
 from __future__ import annotations
 

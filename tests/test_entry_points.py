@@ -55,7 +55,7 @@ def test_resolve_prog_name_uses_console_script_name() -> None:
 
 
 def test_resolve_prog_name_falls_back_to_command_name() -> None:
-    assert resolve_prog_name("cliha._sample_app:cli", "cli") == "cli"
+    assert resolve_prog_name("tests.sample_app:cli", "cli") == "cli"
 
 
 def test_resolve_prog_name_falls_back_to_cli() -> None:
